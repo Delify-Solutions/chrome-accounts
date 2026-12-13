@@ -1,0 +1,70 @@
+name: build
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    name: macOS .app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build bundle
+        run: |
+          chmod +x build_app.sh
+          ./build_app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChromeAccounts-macos
+          path: dist/ChromeAccounts-macos.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows .exe
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build exe
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip pyinstaller
+          python -m PyInstaller --noconfirm --clean --onefile --name ChromeAccounts `
+            --add-data "ui.html;." --add-data "flows;flows" `
+            --add-data "accounts.sample.txt;." --add-data "accounts.sample.csv;." `
+            --add-data "README.md;." --add-data "HUONG-DAN.md;." `
+            --collect-submodules chrome_ctl ui.py
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item accounts.sample.txt, accounts.sample.csv, README.md, HUONG-DAN.md dist -Force
+          Compress-Archive -Path dist/ChromeAccounts.exe, dist/accounts.sample.txt, dist/accounts.sample.csv, dist/README.md, dist/HUONG-DAN.md -DestinationPath dist/ChromeAccounts-windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChromeAccounts-windows
+          path: dist/ChromeAccounts-windows.zip
+          if-no-files-found: error
+
+  publish:
+    name: Release
+    needs: [macos, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" \
+            artifacts/ChromeAccounts-macos/ChromeAccounts-macos.zip \
+            artifacts/ChromeAccounts-windows/ChromeAccounts-windows.zip \
+            --repo "$GITHUB_REPOSITORY" --title "ChromeAccounts $TAG" --generate-notes

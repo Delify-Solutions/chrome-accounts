@@ -38,14 +38,19 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 def _data_dir():
     """Where accounts/flows/results live.
 
-    Running from the source tree: next to the code. Running from a packaged
-    .app bundle: the bundle may be read-only, so fall back to Application
-    Support. CHROME_ACCOUNTS_DATA overrides both.
+    Source tree: next to the code. PyInstaller build: the unpacked temp dir is
+    disposable, so data goes to the OS app-data folder. .app bundle: the bundle
+    is usually writable, otherwise app-data. CHROME_ACCOUNTS_DATA wins over all.
     """
     forced = os.environ.get("CHROME_ACCOUNTS_DATA")
     if forced:
         os.makedirs(forced, exist_ok=True)
         return forced
+    if getattr(sys, "frozen", False):
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~/.local/share")
+        target = os.path.join(base, "ChromeAccounts")
+        os.makedirs(target, exist_ok=True)
+        return target
     if os.access(ROOT, os.W_OK):
         return ROOT
     fallback = os.path.expanduser("~/Library/Application Support/ChromeAccounts")
@@ -585,5 +590,20 @@ def main(argv=None):
     return 0
 
 
+def _run_with_crash_log():
+    """A packaged app has no terminal: put tracebacks somewhere readable."""
+    try:
+        return main()
+    except SystemExit:
+        raise
+    except BaseException:
+        import traceback
+        path = os.path.join(DATA, "ui-crash.log")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("\n=== %s ===\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+            fh.write(traceback.format_exc())
+        raise
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(_run_with_crash_log())

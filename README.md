@@ -115,6 +115,30 @@ python3 run.py run -f flows/mysite.json -a accounts.txt -p proxies.txt -w 4
 
 ---
 
+## Download
+
+Prebuilt, no Python needed on the target machine — GitHub Actions builds both on
+every tag (and on demand from the Actions tab):
+
+| platform | file | how |
+|---|---|---|
+| macOS 11+ | `ChromeAccounts-macos.zip` | unzip, double-click `ChromeAccounts.app` (unsigned: right-click -> Open the first time) |
+| Windows 10/11 | `ChromeAccounts-windows.zip` | unzip, run `ChromeAccounts.exe` |
+
+Releases: <https://github.com/Delify-Solutions/chrome-accounts/releases>
+
+Build locally:
+
+```
+./build_app.sh                                        # macOS -> dist/ChromeAccounts.app + zip
+powershell -ExecutionPolicy Bypass -File packaging/build_windows.ps1   # Windows -> dist/ChromeAccounts.exe
+```
+
+Packaged builds keep data in the OS app-data folder
+(`%LOCALAPPDATA%\ChromeAccounts`, `~/Library/Application Support/ChromeAccounts`),
+never inside the bundle. A crash is written to `ui-crash.log` there, because a
+double-clicked app has no terminal to print to.
+
 ## No-terminal mode
 
 ![control panel](docs/panel-accounts.png)
