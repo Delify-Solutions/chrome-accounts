@@ -1,0 +1,71 @@
+{
+  "_note": "TEMPLATE for a real target. Selectors below are placeholders: derive each one from that site's DOM before running. Nothing here is site-specific magic — the engine only executes what you write.",
+  "_how_to_derive": [
+    "1. python3 run.py probe --name site1 --hold 60 --headless=false   (log into the site by hand once, in that profile)",
+    "2. DevTools -> Elements -> copy selector for each field",
+    "3. put the selectors here, run one account, read out/fail/<email>.png on failure",
+    "4. only then scale with -w"
+  ],
+  "window": [1366, 900],
+  "language": "en-US",
+  "proxy_mode": "sticky",
+  "vars": {
+    "signup_url": "https://example-target.test/signup"
+  },
+  "steps": [
+    {"goto": {"url": "{{signup_url}}", "wait": "load", "timeout": 60}},
+    {"sleep": [1.2, 2.8]},
+
+    {"try": [
+      {"if": {"exists": "#onetrust-accept-btn-handler", "then": [{"click": "#onetrust-accept-btn-handler"}]}},
+      {"if": {"exists": "button[aria-label='Accept all']", "then": [{"click": "button[aria-label='Accept all']"}]}}
+    ]},
+
+    {"wait": {"selector": "input[name='email']", "timeout": 30}},
+    {"scroll_through": 2},
+    {"idle": [0.8, 1.6]},
+
+    {"fill": {"selector": "input[name='email']", "value": "{{email}}"}},
+    {"fill": {"selector": "input[name='password']", "value": "{{password}}"}},
+    {"fill": {"selector": "input[name='password_confirm']", "value": "{{password}}"}},
+
+    {"try": [
+      {"fill": {"selector": "input[name='firstName']", "value": {"generate": "name"}}},
+      {"fill": {"selector": "input[name='lastName']", "value": "Tran"}}
+    ]},
+
+    {"try": [{"click": "input[name='terms']"}]},
+
+    {"if": {"exists": ".g-recaptcha", "then": [
+      {"captcha": {"kind": "recaptcha_v2", "url": "{{signup_url}}"}}
+    ]}},
+    {"if": {"exists": ".h-captcha", "then": [
+      {"captcha": {"kind": "hcaptcha", "url": "{{signup_url}}"}}
+    ]}},
+
+    {"click": "button[type='submit']"},
+    {"wait_text": {"text": "check your", "timeout": 45}},
+    {"screenshot": "signup-{{index}}.png"},
+
+    {"mail_code": {"timeout": 240, "pattern": "(?<!\\d)(\\d{6})(?!\\d)", "save": "code"}},
+    {"wait": {"selector": "input[name='code'], input[autocomplete='one-time-code']", "timeout": 30}},
+    {"fill": {"selector": "input[name='code'], input[autocomplete='one-time-code']", "value": "{{code}}"}},
+    {"click": "button[type='submit']"},
+    {"wait_text": {"text": "welcome", "timeout": 45}}
+  ],
+  "verify": {
+    "js": [
+      "!location.pathname.includes('signup')",
+      "document.body.innerText.toLowerCase().includes('welcome')"
+    ]
+  },
+  "mailbox": {
+    "_note": "catch-all domain: every account gets its own address, one IMAP login reads them all. For disposable addresses use {\"type\": \"mailtm\"}.",
+    "type": "imap",
+    "host": "mail.yourdomain.test",
+    "port": 993,
+    "user": "catchall@yourdomain.test",
+    "password": "imap-password",
+    "folder": "INBOX"
+  }
+}

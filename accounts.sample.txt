@@ -1,0 +1,3 @@
+# one per line: email:password   (or email,password in a .csv)
+demo.alpha@example.com:Str0ng!Pass-8421
+demo.beta@example.com:Str0ng!Pass-9917

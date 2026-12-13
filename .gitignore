@@ -1,0 +1,15 @@
+# per-machine data — never commit
+accounts.txt
+proxies.txt
+out/
+dist/
+*.zip
+
+# build / runtime noise
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+
+# browser profiles
+profiles/

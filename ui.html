@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>chrome_accounts — control panel</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c232c; --line: #283040;
+    --text: #d7dde7; --dim: #8b98a9; --accent: #4c9aff; --ok: #3fb950;
+    --warn: #d29922; --bad: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 14px 20px;
+    border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 15px; margin: 0; font-weight: 600; letter-spacing: .02em; }
+  .badge {
+    padding: 2px 9px; border-radius: 20px; font-size: 12px;
+    border: 1px solid var(--line); color: var(--dim);
+  }
+  .badge.on { color: var(--ok); border-color: #1d4029; background: #10231a; }
+  .badge.busy { color: var(--warn); border-color: #3d3218; background: #241d0e; }
+  .grow { flex: 1; }
+  .stat { font-size: 12px; color: var(--dim); }
+  .stat b { color: var(--text); font-weight: 600; }
+  nav { display: flex; gap: 4px; padding: 10px 20px 0; border-bottom: 1px solid var(--line); }
+  nav button {
+    background: transparent; border: 0; border-bottom: 2px solid transparent;
+    color: var(--dim); padding: 8px 14px; cursor: pointer; font-size: 13px;
+  }
+  nav button.active { color: var(--text); border-bottom-color: var(--accent); }
+  main { padding: 20px; max-width: 1180px; }
+  section { display: none; }
+  section.active { display: block; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card h2 { font-size: 13px; margin: 0 0 12px; color: var(--dim); font-weight: 600;
+             text-transform: uppercase; letter-spacing: .06em; }
+  label { display: block; font-size: 12px; color: var(--dim); margin: 10px 0 4px; }
+  input[type=text], input[type=number], textarea, select {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 7px; padding: 9px 11px;
+    font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  textarea { min-height: 150px; resize: vertical; }
+  input:focus, textarea:focus, select:focus { outline: 1px solid var(--accent); }
+  button.btn {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 16px; cursor: pointer; font-size: 13px;
+  }
+  button.btn:hover { border-color: #3d4a5f; }
+  button.btn.primary { background: #1f6feb; border-color: #2b7bf5; color: #fff; }
+  button.btn.primary:hover { background: #2b7bf5; }
+  button.btn.good { border-color: #1d4029; color: var(--ok); }
+  button.btn.bad { border-color: #4a1f1f; color: var(--bad); }
+  button.btn:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row > div { flex: 1; min-width: 180px; }
+  .row > div.tight { flex: 0 0 auto; min-width: 0; }
+  pre.log {
+    background: #0a0e14; border: 1px solid var(--line); border-radius: 8px;
+    padding: 12px; height: 230px; overflow: auto; margin: 12px 0 0;
+    font: 12px/1.5 ui-monospace, Menlo, monospace; color: #9fb3c8; white-space: pre-wrap;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--line); }
+  th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  td.mono, th.mono { font-family: ui-monospace, Menlo, monospace; }
+  .pill { padding: 1px 8px; border-radius: 20px; font-size: 11px; border: 1px solid; }
+  .pill.ok { color: var(--ok); border-color: #1d4029; background: #10231a; }
+  .pill.fail { color: var(--bad); border-color: #4a1f1f; background: #2a1214; }
+  .pill.check, .pill.skip { color: var(--warn); border-color: #3d3218; background: #241d0e; }
+  .hint { font-size: 12px; color: var(--dim); margin-top: 8px; }
+  .flowlist { display: flex; flex-direction: column; gap: 6px; }
+  .flowlist label {
+    display: flex; align-items: center; gap: 10px; margin: 0; color: var(--text);
+    font-size: 13px; padding: 8px 10px; border: 1px solid var(--line);
+    border-radius: 8px; background: var(--panel2); cursor: pointer;
+  }
+  .flowlist .meta { margin-left: auto; color: var(--dim); font-size: 11.5px;
+                    font-family: ui-monospace, Menlo, monospace; }
+  .kbd { font-family: ui-monospace, Menlo, monospace; background: var(--panel2);
+         border: 1px solid var(--line); border-radius: 5px; padding: 1px 6px; font-size: 12px; }
+  .fields td { font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+</style>
+</head>
+<body>
+<header>
+  <h1>chrome_accounts</h1>
+  <span id="badge" class="badge">idle</span>
+  <span id="acct" class="stat"></span>
+  <div class="grow"></div>
+  <span class="stat">acc: <b id="n-accounts">0</b></span>
+  <span class="stat">proxy: <b id="n-proxies">0</b></span>
+  <span class="stat">ok <b id="c-ok">0</b> · skip <b id="c-skip">0</b> · fail <b id="c-fail">0</b></span>
+</header>
+
+<nav>
+  <button data-tab="accounts" class="active">Tài khoản</button>
+  <button data-tab="record">Ghi phiên</button>
+  <button data-tab="scan">Quét trang</button>
+  <button data-tab="run">Chạy batch</button>
+  <button data-tab="results">Kết quả</button>
+</nav>
+
+<main>
+  <!-- ACCOUNTS -->
+  <section id="tab-accounts" class="active">
+    <div class="card">
+      <h2>Tài khoản</h2>
+      <label>Mỗi dòng một acc — <span class="kbd">email:password</span> (hoặc dán cột email, tool tự sinh mật khẩu)</label>
+      <textarea id="accounts-text" spellcheck="false" placeholder="a@domain.test:Passw0rd!&#10;b@domain.test:Passw0rd!"></textarea>
+      <div class="row" style="margin-top:10px">
+        <div class="tight"><button class="btn primary" id="save-accounts">Lưu tài khoản</button></div>
+        <div class="tight"><span class="stat" id="accounts-status"></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Proxy</h2>
+      <label>Mỗi dòng một proxy — <span class="kbd">http://user:pass@host:port</span> hoặc <span class="kbd">socks5://host:port</span>. Acc thứ N dùng proxy thứ N.</label>
+      <textarea id="proxies-text" spellcheck="false" placeholder="http://user:pass@gate.provider.test:8000"></textarea>
+      <div class="row" style="margin-top:10px">
+        <div class="tight"><button class="btn primary" id="save-proxies">Lưu proxy</button></div>
+        <div class="tight"><span class="stat" id="proxies-status"></span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RECORD -->
+  <section id="tab-record">
+    <div class="card">
+      <h2>Ghi phiên — mày bấm tay, tool ghi lại</h2>
+      <div class="row">
+        <div style="flex:2"><label>URL bắt đầu</label>
+          <input type="text" id="rec-url" placeholder="https://site.com/signup" spellcheck="false"></div>
+        <div><label>Selector email (prefill, có thể trống)</label>
+          <input type="text" id="rec-email-sel" placeholder="#email" spellcheck="false"></div>
+        <div><label>Selector password</label>
+          <input type="text" id="rec-pass-sel" placeholder="#password" spellcheck="false"></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <div><label>Tên flow ghi ra (trống = không ghi)</label>
+          <input type="text" id="rec-name" placeholder="mysite" spellcheck="false"></div>
+        <div class="tight"><label>Số acc phiên này</label>
+          <input type="number" id="rec-limit" value="1" min="1" style="width:110px"></div>
+        <div class="tight">
+          <button class="btn primary" id="rec-start">Mở Chrome</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <div class="tight"><button class="btn good" id="rec-done" disabled>Xong acc này ✓</button></div>
+        <div class="tight"><button class="btn" id="rec-skip" disabled>Bỏ qua acc</button></div>
+        <div class="tight"><button class="btn bad" id="rec-stop" disabled>Dừng</button></div>
+      </div>
+      <div class="hint">Mở Chrome → làm tay trên cửa sổ đó (captcha mày tự giải) → bấm <b>Xong acc này</b>. Tool ghi kết quả và mở profile acc kế tiếp.</div>
+      <pre class="log" id="rec-log"></pre>
+    </div>
+  </section>
+
+  <!-- SCAN -->
+  <section id="tab-scan">
+    <div class="card">
+      <h2>Quét trang — tự dò field thành flow</h2>
+      <div class="row">
+        <div style="flex:2"><label>URL (mở sẵn trong cửa sổ quét)</label>
+          <input type="text" id="scan-url" placeholder="https://site.com/signup" spellcheck="false"></div>
+        <div class="tight"><button class="btn primary" id="scan-open">Mở cửa sổ quét</button></div>
+        <div class="tight"><button class="btn" id="scan-now">Quét trang hiện tại</button></div>
+      </div>
+      <div class="hint">Cửa sổ mở ra, mày login / bấm qua các bước bằng tay, xong quay lại đây bấm <b>Quét trang hiện tại</b>.</div>
+      <div id="scan-result" style="margin-top:14px"></div>
+      <div class="row" style="margin-top:14px">
+        <div><label>Tên flow sinh ra</label>
+          <input type="text" id="scan-name" placeholder="site1" spellcheck="false"></div>
+        <div class="tight"><button class="btn primary" id="scan-draft" disabled>Tạo flow</button></div>
+        <div class="tight"><button class="btn" id="scan-close">Đóng cửa sổ quét</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RUN -->
+  <section id="tab-run">
+    <div class="card">
+      <h2>Chạy batch</h2>
+      <label>Chọn flow (có thể chọn nhiều)</label>
+      <div class="flowlist" id="flow-list"></div>
+      <div class="row" style="margin-top:14px">
+        <div class="tight"><label>Số tiến trình</label>
+          <input type="number" id="run-workers" value="2" min="1" style="width:110px"></div>
+        <div class="tight"><label>Chế độ</label>
+          <select id="run-mode" style="width:170px">
+            <option value="headless" selected>Headless (chạy nền)</option>
+            <option value="headed">Hiện cửa sổ</option>
+          </select></div>
+        <div class="tight"><button class="btn primary" id="run-start">Chạy</button></div>
+        <div class="tight"><button class="btn bad" id="run-stop">Dừng</button></div>
+      </div>
+      <div class="hint">Số tiến trình ≤ số proxy. Chạy lại bỏ qua acc đã <b>ok</b>.</div>
+      <pre class="log" id="run-log"></pre>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section id="tab-results">
+    <div class="card">
+      <h2>Kết quả</h2>
+      <table>
+        <thead><tr><th>flow</th><th>email</th><th>status</th><th>note</th><th>checks</th><th>ảnh</th></tr></thead>
+        <tbody id="results-body"></tbody>
+      </table>
+      <div class="hint">Ảnh lỗi nằm trong <span class="kbd">out/fail/</span>, ảnh chụp trong <span class="kbd">out/shots/</span>.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = {};
+
+async function api(path, body) {
+  const opts = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  };
+  const res = await fetch(path, opts);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+// tabs
+document.querySelectorAll("nav button").forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("section").forEach(s => s.classList.remove("active"));
+    btn.classList.add("active");
+    $("tab-" + btn.dataset.tab).classList.add("active");
+  };
+});
+
+function setBusy(mode) {
+  const running = mode && mode !== "idle";
+  const rec = mode === "manual";
+  $("rec-start").disabled = running;
+  $("rec-done").disabled = !rec || state.phase !== "waiting";
+  $("rec-skip").disabled = !rec || state.phase !== "waiting";
+  $("rec-stop").disabled = !running;
+  $("run-start").disabled = running;
+  $("run-stop").disabled = !running;
+}
+
+function render(s) {
+  state = s;
+  $("n-accounts").textContent = s.accounts;
+  $("n-proxies").textContent = s.proxies;
+  $("c-ok").textContent = s.counts.ok;
+  $("c-skip").textContent = s.counts.skip;
+  $("c-fail").textContent = s.counts.fail;
+  const badge = $("badge");
+  badge.textContent = s.mode === "idle" ? "idle" : (s.mode + (s.phase ? " · " + s.phase : ""));
+  badge.className = "badge " + (s.mode === "idle" ? "" : (s.phase === "waiting" ? "on" : "busy"));
+  $("acct").textContent = s.account ? (s.index + "/" + s.total + "  " + s.account) : "";
+
+  if (s.mode === "manual") $("rec-log").textContent = s.log.join("\n");
+  if (s.mode === "run") $("run-log").textContent = s.log.join("\n");
+
+  setBusy(s.mode);
+  renderFlows(s.flows);
+  renderResults(s.results);
+}
+
+function renderFlows(flows) {
+  const box = $("flow-list");
+  const chosen = new Set([...box.querySelectorAll("input:checked")].map(i => i.value));
+  box.innerHTML = "";
+  if (!flows.length) {
+    box.innerHTML = '<div class="hint">chưa có flow nào — ghi phiên hoặc tạo từ tab Quét trang</div>';
+    return;
+  }
+  flows.forEach(f => {
+    const label = document.createElement("label");
+    label.innerHTML = `<input type="checkbox" value="${f.name}" ${chosen.has(f.name) ? "checked" : ""}>
+      <span class="mono">${f.name}</span>
+      <span class="meta">${f.steps} step${f.todo ? " · " + f.todo + " todo" : ""} · ${f.mtime}</span>`;
+    box.appendChild(label);
+  });
+}
+
+function renderResults(rows) {
+  const body = $("results-body");
+  body.innerHTML = "";
+  [...rows].reverse().forEach(r => {
+    const tr = document.createElement("tr");
+    const status = (r.status || "").trim();
+    let checks = "";
+    try {
+      const obj = JSON.parse(r.checks || "{}");
+      checks = Object.entries(obj).map(([k, v]) =>
+        `<span class="pill ${v ? "ok" : "fail"}">${k}</span>`).join(" ");
+    } catch (e) {}
+    const shot = (r.email || "").replace(/[^A-Za-z0-9_.@-]+/g, "_");
+    tr.innerHTML = `<td class="mono">${r.flow || ""}</td>
+      <td class="mono">${r.email || ""}</td>
+      <td><span class="pill ${status}">${status}</span></td>
+      <td>${(r.note || "").replace(/</g, "&lt;")}</td>
+      <td>${checks}</td>
+      <td><a style="color:var(--accent)" href="/api/shots?name=${encodeURIComponent(shot + ".png")}" target="_blank">xem</a></td>`;
+    body.appendChild(tr);
+  });
+  if (!rows.length) body.innerHTML = '<tr><td colspan="6" class="hint">chưa có dòng nào</td></tr>';
+}
+
+async function refresh() {
+  try { render(await api("/api/state")); } catch (e) { /* server restarting */ }
+}
+
+// --- accounts
+$("save-accounts").onclick = async () => {
+  const r = await api("/api/accounts", { text: $("accounts-text").value });
+  $("accounts-status").textContent = "đã lưu " + r.count + " acc";
+  refresh();
+};
+$("save-proxies").onclick = async () => {
+  const r = await api("/api/proxies", { text: $("proxies-text").value });
+  $("proxies-status").textContent = "đã lưu " + r.count + " proxy";
+  refresh();
+};
+
+// --- record
+$("rec-start").onclick = async () => {
+  try {
+    await api("/api/manual/start", {
+      url: $("rec-url").value.trim(),
+      email_sel: $("rec-email-sel").value.trim(),
+      pass_sel: $("rec-pass-sel").value.trim(),
+      record: $("rec-name").value.trim() || null,
+      limit: $("rec-limit").value || 1
+    });
+    refresh();
+  } catch (e) { alert(e.message); }
+};
+$("rec-done").onclick = async () => { await api("/api/manual/advance", {}); refresh(); };
+$("rec-skip").onclick = async () => { await api("/api/manual/skip", {}); refresh(); };
+$("rec-stop").onclick = async () => { await api("/api/stop", {}); refresh(); };
+
+// --- scan
+$("scan-open").onclick = async () => {
+  try { await api("/api/scan/start", { url: $("scan-url").value.trim() }); refresh(); }
+  catch (e) { alert(e.message); }
+};
+$("scan-now").onclick = async () => {
+  try {
+    const r = await api("/api/scan/scan", {});
+    const rep = r.report || {};
+    const fields = (rep.fields || []).filter(f => f.visible);
+    let html = `<table class="fields"><thead><tr><th>loại</th><th>selector</th><th>gợi ý</th></tr></thead><tbody>`;
+    fields.forEach(f => {
+      html += `<tr><td>${f.kind}</td><td>${f.selector}</td><td>${(f.placeholder || f.text || f.name || "").slice(0, 40)}</td></tr>`;
+    });
+    html += "</tbody></table>";
+    if (rep.captcha) html += `<div class="hint">captcha: <b>${rep.captcha.kind}</b> sitekey ${rep.captcha.sitekey || "(không đọc được)"}</div>`;
+    $("scan-result").innerHTML = html;
+    $("scan-draft").disabled = false;
+  } catch (e) { alert(e.message); }
+};
+$("scan-draft").onclick = async () => {
+  try {
+    const r = await api("/api/scan/draft", { name: $("scan-name").value.trim() || "draft" });
+    alert("đã tạo " + r.result.name + " (" + r.result.steps + " step, " + r.result.todo.length + " todo)");
+    refresh();
+  } catch (e) { alert(e.message); }
+};
+$("scan-close").onclick = async () => { await api("/api/scan/close", {}); refresh(); };
+
+// --- run
+$("run-start").onclick = async () => {
+  const flows = [...document.querySelectorAll("#flow-list input:checked")].map(i => i.value);
+  if (!flows.length) { alert("chọn ít nhất một flow"); return; }
+  try {
+    await api("/api/run/start", {
+      flows,
+      workers: parseInt($("run-workers").value || "2", 10),
+      headless: $("run-mode").value === "headless"
+    });
+    refresh();
+  } catch (e) { alert(e.message); }
+};
+$("run-stop").onclick = async () => { await api("/api/stop", {}); refresh(); };
+
+// boot
+(async () => {
+  const a = await api("/api/accounts");
+  $("accounts-text").value = a.text;
+  const p = await api("/api/proxies");
+  $("proxies-text").value = p.text;
+  refresh();
+  setInterval(refresh, 1000);
+})();
+</script>
+</body>
+</html>

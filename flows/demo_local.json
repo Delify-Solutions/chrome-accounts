@@ -1,0 +1,17 @@
+{
+  "_note": "Local demo target (python3 demo_site.py 8731). Proves the engine end-to-end.",
+  "window": [1280, 860],
+  "language": "en-US",
+  "steps": [
+    {"goto": "http://127.0.0.1:8731/signup"},
+    {"wait": "#email"},
+    {"scroll_through": 1},
+    {"fill": {"selector": "#email", "value": "{{email}}"}},
+    {"fill": {"selector": "#password", "value": "{{password}}"}},
+    {"check": {"selector": "#agree", "checked": true}},
+    {"click": "#submit"},
+    {"wait_text": {"text": "Welcome", "timeout": 20}},
+    {"screenshot": "{{email}}-done.png"}
+  ],
+  "verify": {"js": ["location.href.includes('/done')", "document.body.innerText.includes('Welcome')"]}
+}
