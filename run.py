@@ -250,7 +250,8 @@ def cmd_manual(args):
             session = assist_mod.ManualSession(browser, page, account, out_dir=out_dir,
                                                logger=lambda m: print(m, flush=True))
             session.prefill()
-            outcome = session.run(record=bool(args.record), flow_out=flow_out)
+            outcome = session.run(record=bool(args.record), flow_out=flow_out,
+                                  page_split=bool(args.pages))
             if outcome is None or outcome.get("action") == "quit":
                 note = "quit"
             elif outcome.get("action") == "skip":
@@ -349,6 +350,8 @@ def main(argv=None):
     p_man.add_argument("--url", help="signup url to open in each window")
     p_man.add_argument("--start", help="url chrome opens with")
     p_man.add_argument("--record", help="write recorded actions to this flow file")
+    p_man.add_argument("--pages", action="store_true",
+                       help="split the recording per page (manifest + one flow per page)")
     p_man.add_argument("--email-selector", help="prefill this field with the account email")
     p_man.add_argument("--password-selector", help="prefill this field with the password")
     p_man.add_argument("--force", action="store_true")

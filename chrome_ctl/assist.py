@@ -345,6 +345,91 @@ def actions_to_steps(actions, variables=None):
     return cleaned
 
 
+def split_steps_by_page(steps):
+    """Split a recorded step list into page segments.
+
+    A recorded session that walks portal -> form -> confirmation becomes three
+    segments, each replayable on its own. Splitting happens on `goto`: a
+    navigation starts a new page, everything after it belongs to that page.
+    """
+    pages = []
+    current = []
+    for step in steps:
+        if "goto" in step and current:
+            pages.append(current)
+            current = [step]
+        else:
+            current.append(step)
+    if current:
+        pages.append(current)
+
+    out = []
+    for index, chunk in enumerate(pages, start=1):
+        url = None
+        for step in chunk:
+            if "goto" in step:
+                url = step["goto"]
+                break
+        out.append({"page": index, "url": url or "", "steps": chunk})
+    return out
+
+
+def _page_slug(url, index):
+    try:
+        from urllib.parse import urlsplit
+        path = urlsplit(url or "").path.strip("/")
+        slug = "".join(c if c.isalnum() else "-" for c in path)[:24].strip("-")
+    except Exception:
+        slug = ""
+    return "p%d%s" % (index, ("-" + slug) if slug else "")
+
+
+def write_page_session(flows_dir, name, steps, meta=None):
+    """Write a page-split session: one manifest + one flow per page.
+
+    flows/<name>.json        manifest, `steps` holds the flattened chain so any
+                             existing runner can replay it in one go
+    flows/<name>.pN.json     that page alone, for fixing/replaying piecemeal
+    """
+    import json as _json
+    import os as _os
+    base = name[:-5] if name.endswith(".json") else name
+    segments = split_steps_by_page(steps)
+    written = []
+    page_entries = []
+    for seg in segments:
+        slug = _page_slug(seg["url"], seg["page"])
+        page_name = "%s.%s.json" % (base, slug)
+        flow = {
+            "_generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "_page": seg["page"],
+            "_todo": [],
+            "window": [1366, 900],
+            "steps": seg["steps"],
+            "verify": {"js": ["document.body.innerText.length > 0"]},
+        }
+        with open(_os.path.join(flows_dir, page_name), "w", encoding="utf-8") as fh:
+            _json.dump(flow, fh, indent=2, ensure_ascii=False)
+        written.append(page_name)
+        page_entries.append({"page": seg["page"], "url": seg["url"],
+                             "flow": page_name, "steps": len(seg["steps"])})
+
+    manifest = {
+        "kind": "pages",
+        "_generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "_note": "recorded page by page; replay with: run.py run -f this.json",
+        "window": [1366, 900],
+        "pages": page_entries,
+        "steps": [step for seg in segments for step in seg["steps"]],
+        "verify": {"js": ["document.body.innerText.length > 0"]},
+    }
+    if meta:
+        manifest.update(meta)
+    with open(_os.path.join(flows_dir, base + ".json"), "w", encoding="utf-8") as fh:
+        _json.dump(manifest, fh, indent=2, ensure_ascii=False)
+    return {"name": base + ".json", "pages": page_entries, "page_files": written}
+
+
 def wait_enter(prompt="press Enter when done (or Ctrl-C to abort): "):
     try:
         sys.stdout.write(prompt)
@@ -425,7 +510,7 @@ class ManualSession(object):
             except Exception as exc:
                 self.log("prefill password failed: %s" % exc)
 
-    def run(self, record=False, flow_out=None):
+    def run(self, record=False, flow_out=None, page_split=False):
         actions = []
         self.log("\n=== %s ===" % self.account["email"])
         self.log("profile: %s" % self.browser.profile_dir)
@@ -450,6 +535,16 @@ class ManualSession(object):
                 "email": self.account["email"],
                 "password": self.account.get("password"),
             })
+            if flow_out and page_split:
+                import os as _os
+                flows_dir = _os.path.dirname(_os.path.abspath(flow_out)) or "."
+                _os.makedirs(flows_dir, exist_ok=True)
+                info = write_page_session(flows_dir, _os.path.basename(flow_out), steps,
+                                          meta={"_recorded_from": self.account["email"]})
+                self.log("recorded %d actions -> %s (%d pages, %d steps): %s"
+                         % (len(actions), info["name"], len(info["pages"]),
+                            len(steps), ", ".join(p["flow"] for p in info["pages"])))
+                flow_out = None
             if flow_out:
                 flow = {
                     "_generated": time.strftime("%Y-%m-%dT%H:%M:%S"),

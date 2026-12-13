@@ -71,6 +71,10 @@ def ensure_dirs():
     for d in (FLOWS, OUT, os.path.join(OUT, "profiles"), os.path.join(OUT, "shots"),
               os.path.join(OUT, "fail")):
         os.makedirs(d, exist_ok=True)
+    for path in (ACCOUNTS, PROXIES):
+        if not os.path.exists(path):
+            with open(path, "a", encoding="utf-8"):
+                pass
 
 
 def resolve_proxy(proxy_url):
@@ -266,22 +270,22 @@ class Controller(object):
             self._set(mode="idle", phase="", account="")
 
     def _record(self, flow_out, email, password):
+        """Write the recorded session as a page-split flow (manifest + per page)."""
         try:
             actions = assist.drain(self.page)
             steps = assist.actions_to_steps(actions, variables={"email": email,
                                                                 "password": password})
-            flow = {
-                "_generated": time.strftime("%Y-%m-%dT%H:%M:%S"),
-                "_recorded_from": email,
-                "window": [1366, 900],
-                "steps": steps,
-                "verify": {"js": ["document.body.innerText.length > 0"]},
-            }
-            path = os.path.join(FLOWS, flow_out if flow_out.endswith(".json") else flow_out + ".json")
-            with open(path, "w", encoding="utf-8") as fh:
-                json.dump(flow, fh, indent=2, ensure_ascii=False)
-            self.log("recorded %d actions -> flows/%s (%d steps)"
-                     % (len(actions), os.path.basename(path), len(steps)))
+            if not steps:
+                self.log("recording empty: nothing to replay, no flow written")
+                return
+            info = assist.write_page_session(
+                FLOWS, flow_out, steps,
+                meta={"_recorded_from": email})
+            self.log("recorded %d actions -> flows/%s" % (len(actions), info["name"]))
+            for page in info["pages"]:
+                self.log("  page %d  %-45s  %d steps  -> %s"
+                         % (page["page"], (page["url"] or "")[:45],
+                            page["steps"], page["flow"]))
         except Exception as exc:
             self.log("record failed: %s" % exc)
 
@@ -411,6 +415,7 @@ def list_flows():
                 data = json.load(fh)
             out.append({"name": name, "steps": len(data.get("steps", [])),
                         "todo": len(data.get("_todo", [])),
+                        "pages": len(data.get("pages", [])) if data.get("kind") == "pages" else 0,
                         "url": (data.get("_source_url") or data.get("_recorded_from") or ""),
                         "mtime": time.strftime("%m-%d %H:%M", time.localtime(os.path.getmtime(path)))})
         except Exception:

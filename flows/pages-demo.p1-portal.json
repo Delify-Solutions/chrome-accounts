@@ -1,0 +1,28 @@
+{
+  "_generated": "2026-12-13T17:19:14",
+  "_page": 1,
+  "_todo": [],
+  "window": [
+    1366,
+    900
+  ],
+  "steps": [
+    {
+      "goto": "http://127.0.0.1:8732/portal"
+    },
+    {
+      "fill": {
+        "selector": "#note",
+        "value": "REF-2026"
+      }
+    },
+    {
+      "click": "#go"
+    }
+  ],
+  "verify": {
+    "js": [
+      "document.body.innerText.length > 0"
+    ]
+  }
+}

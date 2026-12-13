@@ -1,0 +1,67 @@
+{
+  "kind": "pages",
+  "_generated": "2026-12-13T17:19:14",
+  "_note": "demo: two pages recorded by hand, replays the chain",
+  "window": [
+    1366,
+    900
+  ],
+  "pages": [
+    {
+      "page": 1,
+      "url": "http://127.0.0.1:8732/portal",
+      "flow": "pages-demo.p1-portal.json",
+      "steps": 3
+    },
+    {
+      "page": 2,
+      "url": "http://127.0.0.1:8731/signup",
+      "flow": "pages-demo.p2-signup.json",
+      "steps": 5
+    }
+  ],
+  "steps": [
+    {
+      "goto": "http://127.0.0.1:8732/portal"
+    },
+    {
+      "fill": {
+        "selector": "#note",
+        "value": "REF-2026"
+      }
+    },
+    {
+      "click": "#go"
+    },
+    {
+      "goto": "http://127.0.0.1:8731/signup"
+    },
+    {
+      "fill": {
+        "selector": "#email",
+        "value": "{{email}}"
+      }
+    },
+    {
+      "fill": {
+        "selector": "#password",
+        "value": "{{password}}"
+      }
+    },
+    {
+      "check": {
+        "selector": "#agree",
+        "checked": true
+      }
+    },
+    {
+      "click": "#submit"
+    }
+  ],
+  "verify": {
+    "js": [
+      "document.body.innerText.length > 0"
+    ]
+  },
+  "_recorded_from": "pages.demo@example.com"
+}

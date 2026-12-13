@@ -35,7 +35,7 @@ def _safe(text):
 def load_accounts(path):
     """csv `email,password[,extra...]`, or lines `email:password` / `email----password`."""
     accounts = []
-    if not path:
+    if not path or not os.path.exists(path):
         return accounts
     with open(path, "r", encoding="utf-8") as fh:
         if path.lower().endswith(".csv"):
@@ -68,7 +68,7 @@ def load_accounts(path):
 
 
 def load_proxies(path):
-    if not path:
+    if not path or not os.path.exists(path):
         return []
     out = []
     with open(path, "r", encoding="utf-8") as fh:

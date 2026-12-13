@@ -290,7 +290,7 @@ function renderFlows(flows) {
     const label = document.createElement("label");
     label.innerHTML = `<input type="checkbox" value="${f.name}" ${chosen.has(f.name) ? "checked" : ""}>
       <span class="mono">${f.name}</span>
-      <span class="meta">${f.steps} step${f.todo ? " · " + f.todo + " todo" : ""} · ${f.mtime}</span>`;
+      <span class="meta">${f.pages ? f.pages + " trang · " : ""}${f.steps} step${f.todo ? " · " + f.todo + " todo" : ""} · ${f.mtime}</span>`;
     box.appendChild(label);
   });
 }

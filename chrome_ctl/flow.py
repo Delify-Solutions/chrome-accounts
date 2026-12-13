@@ -369,4 +369,10 @@ def _generate(kind):
 
 def load(path):
     with open(path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+        data = json.load(fh)
+    # A page-split session: replay every page in order. `steps` is normally
+    # already flattened at record time; rebuild it if the file was hand-edited.
+    if data.get("kind") == "pages" and not data.get("steps"):
+        data["steps"] = [step for page in data.get("pages", [])
+                         for step in page.get("steps", [])]
+    return data
