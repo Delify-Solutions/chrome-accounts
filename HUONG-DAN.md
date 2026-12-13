@@ -205,6 +205,21 @@ python3 run.py run -f flows/siteA.json -f flows/siteB.json -a accounts.txt -w 2
 Mỗi flow × mỗi account = một dòng trong results.csv, cột `flow` cho biết dòng nào
 của flow nào. Chạy lại không làm lại cái đã `ok` (khoá theo `flow + email`).
 
+## Bản .app — tải về bấm là chạy
+
+```
+./build_app.sh
+```
+
+Ra `dist/ChromeAccounts.app` và `dist/ChromeAccounts-macos.zip` (88 KB). Gửi zip
+cho ai cũng được, giải nén ra, bấm đôi là mở panel. Không cần mở terminal.
+
+- Bên trong bundle có sẵn toàn bộ tool (`Contents/Resources/app`).
+- Máy chưa có python3 → hiện hộp thoại nhắc cài Xcode Command Line Tools / Homebrew python3.
+- Bundle không ghi được (ổ read-only) → dữ liệu tự dời về
+  `~/Library/Application Support/ChromeAccounts`.
+- Chưa ký số nên lần đầu macOS sẽ chặn: chuột phải → **Open** → Open.
+
 ## Dùng bằng giao diện, không cần terminal
 
 ```
